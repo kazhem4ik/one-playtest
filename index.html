@@ -115,7 +115,7 @@ footer #mix{font-size:24px;padding:6px 12px}
 #hint:disabled{opacity:.55}
 #notice{position:fixed;top:10%;left:50%;z-index:10;pointer-events:none;background:#fff0bd;color:#37284b;border-radius:30px;font-weight:700;padding:10px 18px;opacity:0}
 #warning{z-index:99}
-@keyframes rise{from{transform:translateY(12px);opacity:0}}
+@keyframes rise{from{opacity:0}}
 @keyframes pop{0%{transform:scale(.88)}60%{transform:scale(1.08)}100%{transform:scale(1)}}
 @keyframes glint{to{box-shadow:0 0 0 3px #ffad34,0 0 16px #ffcf5d}}
 @media(max-height:700px){#home h1{top:12%;font-size:9dvh}#rank p{margin:3px}#rank progress{margin:4px}#play,#openMap{padding:11px}#home{padding:10px 16px}.dock button{padding:8px 5px}}
@@ -462,6 +462,50 @@ body{font-weight:650}button,b,body #info b{font-weight:850}h2,#head,#title{font-
 #home #total,#home #wallet{max-width:100%}
 @media(min-height:701px) and (max-width:350px){#game #score{justify-content:center;min-width:68px}}
 
+/* Keep the taller middle star inside the scrolling result panel. */
+#box #info .stars{padding:13px 4px 5px;line-height:1;overflow:visible}
+#box #info .stars .rating{overflow:visible;gap:3px}
+#box #info .stars svg{overflow:visible}
+#info .rewardLedger{background:#fff2d6;border-radius:12px;padding:3px 8px;margin:6px 0;color:#553b56;text-align:left}
+#info .rewardLedger div{font-size:13px;padding:4px 2px}
+#info .rewardLedger div:last-child{font-weight:850;border:0}
+#info .chapterHero{margin:0 0 8px;padding:6px;overflow:hidden}
+#info .chapterHero header{height:clamp(125px,25dvh,230px)}
+#info .chapterHero header .vista{background-size:cover!important;background-position:center!important}
+#info .chapterHero h3{margin:5px 0}
+#info .chapterHero p{font-size:13px;line-height:1.3}
+#info .chapterRewards{display:grid;gap:6px;text-align:left;padding:6px 2px}
+#info .chapterRewards h3{margin:3px 0}
+#info button.chapterChoice{display:flex;align-items:center;text-align:left;gap:8px;margin:0;padding:8px 10px;min-height:44px;background:linear-gradient(135deg,#fff1be,#f6cd78);color:#4a3253;border:1px solid #e8bb64;border-radius:12px;box-shadow:0 2px #c28a4c}
+#info button.chapterChoice:disabled{opacity:.48;box-shadow:none;background:#e8e2eb;color:#665d72}
+#info button.chapterChoice .art{width:30px;height:30px;flex-shrink:0}
+#info button.chapterChoice span{display:grid;min-width:0}
+#info button.chapterChoice b{white-space:normal}
+#info button.chapterChoice small{font-size:11px;color:inherit;letter-spacing:0;white-space:normal}
+#info .chapterClaimed{font-size:14px;color:#664d25;font-weight:850}
+#box:has(.chapterHero) #info{max-height:55dvh}
+#info .chapterRewards{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#info .chapterRewards h3{grid-column:1/-1}
+#info button.chapterChoice{flex-direction:column;text-align:center;gap:4px;padding:7px 4px;justify-content:flex-start;line-height:1.15;min-height:96px;font-size:12px}
+#info button.chapterChoice small{font-size:10px;line-height:1.15;margin-top:3px}
+#box:has(.chapterHero) #info{max-height:68dvh}
+#box:has(.chapterHero) #head{font-size:clamp(19px,5vw,25px)}
+@media(max-height:680px){
+ #info .chapterHero header{height:clamp(105px,22dvh,145px)}
+ #info .chapterHero p{font-size:12px;margin:4px}
+ #info button.chapterChoice{min-height:83px}
+ #info button.chapterChoice .art{width:24px;height:24px}
+ #box:has(.chapterHero) #info{max-height:61dvh}
+}
+
+/* Keep the action row stationary; only the result content may scroll.
+   A moving modal/scrolling whole dialog can swallow a fast touchscreen tap. */
+#box button{touch-action:manipulation}
+#box[open]:has(.balanceLine){display:flex;flex-direction:column;overflow:hidden}
+#box:has(.balanceLine) #info{flex:0 1 auto;min-height:0;overflow-y:auto}
+#box:has(.balanceLine) #head,#box:has(.balanceLine) #actions{flex:0 0 auto}
+#info:focus-visible{outline:2px solid #e8cfaa;outline-offset:-2px;border-radius:8px}
+
 </style>
 <div id=sun hidden></div><img id=sky alt="" decoding="async">
 <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0;pointer-events:none">
@@ -603,6 +647,10 @@ function createSunsetPersistence(getStorage, {levels, dailyBoards, oldGrids, pre
    }
    if(r.elapsed===undefined)r.elapsed=0
    check(duration(r.elapsed));flags(r,['legacy'])
+   if(r.ledger!==undefined){
+    check(object(r.ledger));counters(r.ledger,['series','gift','bonus','hints','otherIncome','otherSpend'])
+    flags(r.ledger,['partial'])
+   }
   }
   if(s.bonus!==undefined)map(s.bonus,boardId,v=>list(v,word))
   if(s.archivedTimes!==undefined)map(s.archivedTimes,boardId,duration)
@@ -617,6 +665,10 @@ function createSunsetPersistence(getStorage, {levels, dailyBoards, oldGrids, pre
   counters(p,['spent','help','plays','perfect','sessions','series','peak','days','checked','chest','cueDay'])
   flags(p,['sound','vibrate','quiet','noCues'])
   map(p.claimed,key,boolean)
+  if(p.hintStock!==undefined){
+   check(object(p.hintStock))
+   for(const [k,max] of Object.entries({random:5,cell:5,word:2}))check(integer(p.hintStock[k])&&p.hintStock[k]<=max)
+  }
   if(p.cueSeen!==undefined)map(p.cueSeen,k=>/^[a-zA-Z0-9_-]+$/.test(k),boolean)
   for(const k of ['bought','viewed'])if(p[k]!==undefined)check(list(p[k],v=>integer(v)&&v<9))
   if(p.reports!==undefined)check(list(p.reports,string)&&p.reports.length<=100)
@@ -626,7 +678,7 @@ function createSunsetPersistence(getStorage, {levels, dailyBoards, oldGrids, pre
    const answer=k=>{const [id,w,extra]=k.split(':');return extra===undefined&&session(id)&&word(w)}
    map(d.answers,answer,boolean);map(d.wins,session,boolean);map(d.pure,session,boolean)
    map(d.taken,key,x=>boolean(x)||integer(x))
-   counters(d,['ads']);flags(d,['check','solved'])
+   counters(d,['ads']);flags(d,['check','solved','hintReward'])
    return list(d.bonus,word)&&(d.result===undefined||duration(d.result))
   })
   if(p.lab!==undefined){
@@ -647,7 +699,8 @@ function createSunsetPersistence(getStorage, {levels, dailyBoards, oldGrids, pre
    const v=p.voyage;check(object(v))
    fill(v,{chain:0,record:0,butterflies:0,boxes:{},tiles:{},seriesGold:0})
    counters(v,['chain','record','butterflies','seriesGold','seen'])
-   map(v.boxes,key,x=>object(x)&&integer(x.v)&&boolean(x.double))
+   map(v.boxes,key,x=>object(x)&&integer(x.v)&&boolean(x.double)&&(x.hint===undefined||['random','cell'].includes(x.hint)))
+   if(v.chapters!==undefined)map(v.chapters,k=>key(k)&&+k<Math.ceil(levels.length/20),x=>['word','simple','coins'].includes(x))
    map(v.tiles,session,t=>{
     if(!object(t))return false
     fill(t,{answers:[],earned:0});flags(t,['tried','caught','free'])
@@ -753,6 +806,13 @@ if(typeof module==='object'&&module.exports)module.exports=createSunsetPersisten
 let n=0,found=[],tips=[],letters,rows,cells,path=[],active=null
 const persistence=createSunsetPersistence(()=>window.localStorage,{levels,dailyBoards,oldGrids,previousContentGrids})
 let state=persistence.initial,elapsed=0,since=null,playing=false,legacy=false,persistenceReady=false
+let ledger
+const newLedger=(partial=false)=>({series:0,gift:0,bonus:0,hints:0,otherIncome:0,otherSpend:0,partial})
+function rewardSummary(finish){
+ const parts=[['За завершение / звёзды',finish],['За серию слов',ledger.series],['Подарок в сетке',ledger.gift],['Бонусная копилка',ledger.bonus],['Другие начисления',ledger.otherIncome],['Подсказки',-ledger.hints],['Другие расходы',-ledger.otherSpend]]
+ const total=parts.reduce((s,[,v])=>s+v,0),signed=v=>(v>0?'+':'')+v+' ◉'
+ return '<article class="rewardLedger" aria-label="Изменение баланса">'+parts.filter(([,v],i)=>v||i===0).map(([label,v])=>line(label,signed(v))).join('')+line(ledger.partial?'Изменение с обновления':'Всего за попытку',signed(total))+'</article>'+(ledger.partial?'<small class="subtle">Ранее полученные монеты уже учтены в балансе.</small>':'')
+}
 function save(){
  if(!persistenceReady)return
  persistence.save(state)
@@ -802,7 +862,12 @@ save()
 // Local progression and offline daily puzzles
 const profile=state.profile??={bank:100,spent:0,help:0,plays:0,perfect:0,sessions:0,claimed:{},history:{},series:0,peak:0,days:0,sound:true,vibrate:false,theme:0}
 const dateKey=()=>{const t=new Date();return Math.floor(Date.UTC(t.getFullYear(),t.getMonth(),t.getDate())/86400000)}
-let dailyKey=null,aim=false,audioCtx
+let dailyKey=null,aim=false,aimStock=false,audioCtx
+const stock=profile.hintStock??={random:0,cell:0,word:0}
+const stockCaps={random:5,cell:5,word:2}
+const stockKey=price=>({50:'random',80:'cell',150:'word'})[price]
+const hintLabel=(label,price)=>label+(stock[stockKey(price)]?' · В запасе '+stock[stockKey(price)]+' / '+stockCaps[stockKey(price)]: ' · '+price)
+function grantStock(key,count){const awarded=Math.min(count,stockCaps[key]-stock[key]);stock[key]+=awarded;return awarded}
 const isDaily=()=>dailyKey!==null
 const sessionId=()=>isDaily()?'d'+dailyKey:n
 function day(k=dateKey()){
@@ -842,7 +907,8 @@ function celebrate(text){
  tone(523,659,784)
  if(profile.vibrate&&navigator.vibrate)navigator.vibrate(24)
 }
-function pay(value){
+function pay(value,track=true){
+ if(track&&playing&&ledger){if(value>0)ledger.otherIncome+=value;else ledger.otherSpend-=value}
  account(value)
  profile.bank+=value
  if(value<0)profile.spent-=value
@@ -877,9 +943,9 @@ function hints(){
  if(aim){cancelAim();return}
  if(!available().length)return
  popup('Подсказки','Баланс ◉ '+money()+'<br>Подсказка снимает звезду за самостоятельное прохождение в этой попытке.',[
- ['Случайная буква · 50',()=>tryHint(50)],
- ['Выбрать клетку · 80',()=>confirmHint(80)],
- ['Открыть слово · 150',()=>confirmHint(150)],
+ [hintLabel('Случайная буква',50),()=>tryHint(50)],
+ [hintLabel('Выбрать клетку',80),()=>confirmHint(80)],
+ [hintLabel('Открыть слово',150),()=>confirmHint(150)],
  ...(adventure().free?[]:[['Слово бесплатно за видео',adWord]]),
  ['Магазин',()=>shop(hints)],['Отмена',resume]])
 }
@@ -888,26 +954,30 @@ function wordKeys(options=available()){
  return left.sort((a,b)=>b.length-a.length)[0]||[]
 }
 function tryHint(price){
- if(price>money()){stage().misses++;shop(hints,price);return}
+ const useStock=!!stock[stockKey(price)]
+ if(!useStock&&price>money()){stage().misses++;shop(hints,price);return}
  const options=available()
  if(!options.length){resume();return}
  if(price===80){
-  aim=true;path=[];paint();render();msg.textContent='Выберите пустую клетку';resume();return
+  aim=true;aimStock=useStock;path=[];paint();render();msg.textContent='Выберите пустую клетку';resume();return
  }
  let keys
  if(price===50)keys=[options[Math.floor(Math.random()*options.length)]]
  else keys=wordKeys(options)
- reveal(keys,price)
+ reveal(keys,price,useStock)
 }
 function cancelAim(){
- aim=false;render();paint()
+ aim=false;aimStock=false;render();paint()
 }
-function reveal(keys,price){
- if(!keys.length||price>money()||!keys.every(k=>available().includes(k)))return
- const row=stage();row.spent+=price;row[({0:'video',50:'random',80:'cell',150:'word'})[price]]++
- tips.push(...keys);profile.help++;aim=false;path=[]
- state.runs[sessionId()]={found,tips,elapsed,legacy}
- pay(-price);paint();render()
+function reveal(keys,price,useStock=false){
+ const key=stockKey(price),cost=useStock?0:price
+ if(!keys.length||cost>money()||(useStock&&!stock[key])||!keys.every(k=>available().includes(k)))return
+ if(useStock)stock[key]--
+ const row=stage();row.spent+=cost;row[({0:'video',50:'random',80:'cell',150:'word'})[price]]++
+ ledger.hints+=cost
+ tips.push(...keys);profile.help++;aim=false;aimStock=false;path=[]
+ state.runs[sessionId()]={found,tips,elapsed,legacy,ledger}
+ pay(-cost,false);paint();render()
  msg.textContent=(price===0||price===150)?'Соберите открытое слово':'Открыта буква '+cells[keys[0]].l
  checkpoint();resume();tone(440,587)
 }
@@ -935,7 +1005,13 @@ function takeTasks(){
  const d=day()
  let total=0
  taskList(d).forEach(([,count,goal,prize],i)=>{if(count>=goal){total+=outstanding(d,i,prize);d.taken[i]=prize}})
- pay(total);today();if(total)celebrate('+'+total+' монет')
+ let hint=null
+ if(total&&taskList(d).every(([,count,goal])=>count>=goal)&&!d.hintReward){
+  d.hintReward=true
+  hint=['random','cell'].filter(key=>stock[key]<stockCaps[key]).sort((a,b)=>stock[a]-stock[b])[0]
+  if(hint)grantStock(hint,1)
+ }
+ pay(total);today();if(total)celebrate('+'+total+' монет'+(hint?' · +1 подсказка':''))
 }
 function today(){
  const k=dateKey(),d=day(),prize=ready(d).reduce((s,r)=>s+r[3],0)
@@ -949,7 +1025,7 @@ function today(){
  if(d.solved)actions.push(['Словарь дня',()=>finishedBook(k,today)])
  actions.push(['В меню',home])
  popup('Сегодня · '+new Date().toLocaleDateString('ru-RU',{day:'numeric',month:'long'}),'Серия входов подряд · '+series+gifts+
- taskList(d).map(([text,a,b,reward],i)=>goalCard(text,a,b,outstanding(d,i,reward)||reward,!outstanding(d,i,reward)?'paid':a>=b?'ready':'active',['✎','⚑','✧'][i])).join('')+
+ '<p class=subtle>За все задания дня — дополнительная простая подсказка, если в запасе есть место.</p>'+taskList(d).map(([text,a,b,reward],i)=>goalCard(text,a,b,outstanding(d,i,reward)||reward,!outstanding(d,i,reward)?'paid':a>=b?'ready':'active',['✎','⚑','✧'][i])).join('')+
  (Object.values(d.taken).includes(true)?'<p class=subtle>Уже полученные сегодня монеты учтены. Показана доплата за новые цели.</p>':'')+
  (d.solved?'<strong>Кроссворд дня пройден · '+time(d.result)+'</strong>':'<p>Новый кроссворд в полночь</p>'),actions)
 }
@@ -959,7 +1035,7 @@ function dayWin(){
  const first=!d.solved
  if(first){profile.days++;d.solved=true;d.result=elapsed;pay(30)}
  save();tone(523,659,784,1046)
- popup('Кроссворд дня решён',line('Ваше время',time(elapsed))+line('Собрано слов',found.length)+'<strong>'+(first?'+30 монет · ':'')+'Баланс '+money()+'</strong>',[['Сегодня',today],['Словарь дня',()=>finishedBook(dailyKey,today)],['В меню',home]])
+ popup('Кроссворд дня решён',line('Ваше время',time(elapsed))+line('Собрано слов',found.length)+rewardSummary(first?30:0)+'<strong>Баланс '+money()+'</strong>',[['Сегодня',today],['Словарь дня',()=>finishedBook(dailyKey,today)],['В меню',home]])
 }
 function achievements(){
  const clean=records.filter(r=>r.clean||r.stars===3).length
@@ -1063,8 +1139,9 @@ function album(){
 $('gallery').onclick=album
 applyTheme(profile.theme)
 function confirmHint(price){
- if(price>money()||price===50){tryHint(price);return}
- popup('Подтвердить подсказку',(price===80?'Вы укажете пустую клетку. До выбора можно отменить действие.':'Откроются буквы одного слова. Затем соберите его на круге.')+'<br><br>Баланс '+money()+' → '+(money()-price),[[price===80?'Выбрать за 80':'Открыть за 150',()=>tryHint(price)],['Отмена',resume]])
+ const useStock=!!stock[stockKey(price)]
+ if((!useStock&&price>money())||price===50){tryHint(price);return}
+ popup('Подтвердить подсказку',(price===80?'Вы укажете пустую клетку. До выбора можно отменить действие.':'Откроются буквы одного слова. Затем соберите его на круге.')+(useStock?'<br><br>Будет использована одна подсказка из запаса. Монеты не спишутся.':'<br><br>Баланс '+money()+' → '+(money()-price)),[[useStock?(price===80?'Выбрать из запаса':'Открыть из запаса'):(price===80?'Выбрать за 80':'Открыть за 150'),()=>tryHint(price)],['Отмена',resume]])
 }
 let missing=''
 function keepWord(){
@@ -1182,7 +1259,7 @@ function checkpoint(){
  if(since!==null){const delta=performance.now()-since;elapsed+=delta;stage().ms+=delta;since=null}
  // A completed run is persisted only by win(), together with its record.
  if(found.length===rows.length)return
- state.runs[sessionId()]={found,tips,elapsed,legacy}
+ state.runs[sessionId()]={found,tips,elapsed,legacy,ledger}
  save()
 }
 function resume(){if(playing&&!document.hidden&&!$('box').open&&since===null)since=performance.now()}
@@ -1288,6 +1365,44 @@ const boxTypes=[['Малый',6,10],['Серебряный',11,16],['Золот�
 const tier=k=>k%50===0?3:k%20===0?2:k%10===0?1:0
 const boxTotal=()=>Math.floor(records.length/5)
 const cardTotal=()=>Math.floor(records.length/20)
+const chapters=voyage.chapters??={}
+const unclaimedChapters=()=>Array.from({length:cardTotal()},(_,i)=>i).filter(i=>!chapters[i])
+function chapterOptions(){
+ const word=stock.word<stockCaps.word, roomR=stockCaps.random-stock.random,roomC=stockCaps.cell-stock.cell
+ const random=Math.min(roomR,roomC?1:2),cell=Math.min(roomC,2-random)
+ const simple=[...(random?[random+' × случайная буква']:[]),...(cell?[cell+' × выбранная клетка']:[])]
+ return [
+  {id:'word',icon:'book',label:'Открыть слово',detail:word?'1 подсказка · '+stock.word+'/2':'Запас полон',enabled:word},
+  {id:'simple',icon:'bulb',label:'Простые подсказки',detail:simple.join(' + ')+(random+cell===1?' + 15 монет':'')||'Запас полон',enabled:!!(random+cell),random,cell},
+  {id:'coins',icon:'coin',label:'Монеты',detail:'50 монет',enabled:true}]
+}
+function chapterHero(page){
+ const [title,fact]=regionOf(page)[2+page%5]
+ return '<article class="cardPaper chapterHero"><header>'+scenic(page)+stamp(page)+'<b>'+routeName(page)+'</b></header><h3>'+title+'</h3><p>'+fact+'</p></article>'
+}
+function chapterCards(page){
+ if(page<0||page>=cardTotal())return ''
+ if(chapters[page])return '<p class="chapterClaimed">✓ Награда за главу получена</p>'
+ return '<article class="chapterRewards"><h3>Выбери одну награду</h3>'+chapterOptions().map(o=>'<button class="chapterChoice" data-chapter-choice="'+o.id+'" '+(o.enabled?'':'disabled')+'>'+art(o.icon)+'<span><b>'+o.label+'</b><small>'+o.detail+'</small></span></button>').join('')+'</article>'
+}
+function claimChapter(page,id){
+ if(page<0||page>=cardTotal()||chapters[page])return false
+ const o=chapterOptions().find(x=>x.id===id&&x.enabled)
+ if(!o)return false
+ chapters[page]=id
+ let coins=0
+ if(id==='word')grantStock('word',1)
+ if(id==='simple'){grantStock('random',o.random);grantStock('cell',o.cell);if(o.random+o.cell===1)coins=15}
+ if(id==='coins')coins=50
+ if(coins)pay(coins);else save()
+ return true
+}
+function bindChapterCards(page,back){
+ for(const b of $('info').querySelectorAll('[data-chapter-choice]'))b.onclick=()=>{
+  if(!claimChapter(page,b.dataset.chapterChoice))return
+  $('box').close();back();tone(392,523,659);sparkle()
+ }
+}
 function pendingBoxes(){
  const list=[]
  for(let k=5;k<=records.length;k+=5)if(!voyage.boxes[k])list.push(k)
@@ -1297,8 +1412,8 @@ function travelHome(){
  const list=pendingBoxes()
  $('loot').innerHTML=art('box')+'Сундуки'+(list.length?' · '+list.length:'')
  $('loot').classList.toggle('notify',!!list.length)
- $('journey').innerHTML=art('post')+'Открытки'
- $('journey').classList.toggle('notify',cardTotal()>(voyage.seen||0))
+ $('journey').innerHTML=art('post')+'Открытки'+(unclaimedChapters().length?' · '+unclaimedChapters().length:'')
+ $('journey').classList.toggle('notify',cardTotal()>(voyage.seen||0)||!!unclaimedChapters().length)
 }
 function formatNo(k){return String(k).padStart(2,'0')}
 function scenic(page){
@@ -1320,8 +1435,8 @@ function postcard(page,back){
  const [title,fact]=regionOf(page)[2+page%5]
  voyage.seen=Math.max(voyage.seen||0,page+1);save()
  const actions=[['К коллекции',()=>journeys(page)],['Назад',back]]
- popup('Открытка '+(page+1)+' из '+pages,'<article class="cardPaper"><header>'+scenic(page)+stamp(page)+'<b>'+routeName(page)+'</b></header><h3>'+title+'</h3><p>'+fact+'</p><a target="_blank" rel="noopener noreferrer" href="'+factLink(page)+'">Подробнее · '+(regionOf(page)[1]?'ЮНЕСКО':'Национальный парк')+' ↗</a></article>',actions)
- ink();tone(392,523,659)
+ popup('Открытка '+(page+1)+' из '+pages,'<article class="cardPaper"><header>'+scenic(page)+stamp(page)+'<b>'+routeName(page)+'</b></header><h3>'+title+'</h3><p>'+fact+'</p><a target="_blank" rel="noopener noreferrer" href="'+factLink(page)+'">Подробнее · '+(regionOf(page)[1]?'ЮНЕСКО':'Национальный парк')+' ↗</a></article>'+chapterCards(page),actions)
+ ink();bindChapterCards(page,()=>postcard(page,back));tone(392,523,659)
 }
 function journeys(selected=Math.max(0,cardTotal()-1)){
  const stop=Math.floor(selected/5),from=stop*5
@@ -1330,7 +1445,7 @@ function journeys(selected=Math.max(0,cardTotal()-1)){
  '<nav><button id="older" aria-label="Предыдущий маршрут" '+(stop===0?'disabled':'')+'>‹</button><b>Уровни '+(from*20+1)+'–'+Math.min(levels.length,(from+5)*20)+'</b><button id="newer" aria-label="Следующий маршрут" '+(from+5>=pages?'disabled':'')+'>›</button></nav>'+
  Array.from({length:Math.min(5,pages-from)},(_,i)=>{
   const j=from+i,got=j<cardTotal()
-  return '<button class="pass" data-card="'+j+'" '+(got?'':'disabled')+'><span>'+formatNo(j+1)+'</span>'+regionOf(j)[2+i][0]+'<em>'+(got?'Читать ›':'Ур. '+(j+1)*20)+'</em></button>'
+  return '<button class="pass" data-card="'+j+'" '+(got?'':'disabled')+'><span>'+formatNo(j+1)+'</span>'+regionOf(j)[2+i][0]+'<em>'+(got?(chapters[j]?'Читать ›':'Награда ›'):'Ур. '+(j+1)*20)+'</em></button>'
  }).join('')
  popup('Путешествия',body,actions)
  ink()
@@ -1361,8 +1476,14 @@ function openBox(k,back){
  if(k>records.length||k<5||k%5||voyage.boxes[k])return back()
  const t=tier(k),[name,min,max]=boxTypes[t],v=randomInt(min,max)
  const result=voyage.boxes[k]={v,double:false}
+ // Extra stock is deliberately occasional and never replaces earned coins.
+ const options=['random','cell'].filter(key=>stock[key]<stockCaps[key])
+ if(options.length&&Math.random()<[.10,.15,.25,.35][t]){
+  const key=options[randomInt(0,options.length-1)]
+  grantStock(key,1);result.hint=key
+ }
  pay(v)
- popup(name+' сундук','<article class="opening">'+chestIcon(t,true)+'</article><strong>+'+v+' монет</strong>Уровень '+k+' · Баланс <b class="destination">'+money()+' ◉</b>',
+ popup(name+' сундук','<article class="opening">'+chestIcon(t,true)+'</article><strong>+'+v+' монет</strong>'+(result.hint?'<p>+1 подсказка: '+(result.hint==='random'?'случайная буква':'выбор клетки')+'</p>':'')+'Уровень '+k+' · Баланс <b class="destination">'+money()+' ◉</b>',
  [['Продолжить',back],['Удвоить · тест рекламы',()=>demo(v,()=>{
   if(!result.double){result.double=true;pay(v)}
   back()
@@ -1434,7 +1555,7 @@ function awardWord(w,bonus){
  if(!bonus&&targetCell){
   t.tried=true
   if(cells[targetCell].words.includes(w)){
-   v+=2;voyage.butterflies++;t.caught=true;caught=true
+   v+=2;ledger.gift+=2;voyage.butterflies++;t.caught=true;caught=true
    const el=cells[targetCell].element
    if(motion()&&el){
     const r=el.getBoundingClientRect(),a=document.createElement('span')
@@ -1449,11 +1570,11 @@ function awardWord(w,bonus){
   voyage.chain++
   voyage.record=Math.max(voyage.record,voyage.chain)
   const gold=({3:1,5:2,0:5})[voyage.chain%10]||0
-  voyage.seriesGold+=gold;v+=gold
+  voyage.seriesGold+=gold;ledger.series+=gold;v+=gold
  }
  t.earned+=v;profile.bank+=v
  const info=stage();info[bonus?'bonus':'main']++
- const gold=v+(bonus&&bonusCount()%10===0?15:0);info.earned+=gold;account(gold)
+ const extra=bonus&&bonusCount()%10===0?15:0;ledger.bonus+=extra;const gold=v+extra;info.earned+=gold;account(gold)
  adventureBar()
  if(v){refreshWallet();pulse($('chain'));coinFlight($('msg'),$('inCoins'));tone(784,988)}
  return v?' · '+(caught?'🎁 ':'')+'+'+v+' ◉':''
@@ -1698,10 +1819,10 @@ function map(i=Math.min(records.length,last)){
 }
 function enter(i,fresh=false,date=null){
  screen('game')
- dailyKey=date;aim=false
+ dailyKey=date;aim=false;aimStock=false
  n=isDaily()?-1-date%dailyBoards.length:i
  const run=(!fresh&&state.runs[sessionId()])||{}
- found=run.found||[];tips=run.tips||[];elapsed=run.elapsed||0;legacy=!!run.legacy
+ found=run.found||[];tips=run.tips||[];elapsed=run.elapsed||0;legacy=!!run.legacy;ledger=run.ledger?{...newLedger(),...run.ledger}:newLedger(!!(run.found?.length||run.tips?.length||run.elapsed))
  playing=true;stage();start();checkpoint();resume();cues.begin()
 }
 const wheelOptions=new Map()
@@ -1756,7 +1877,7 @@ function render(freshWord=null){
  c.done=c.words.some(w=>found.includes(w));if(c.done||tips.includes([c.p,c.q].join()))b.textContent=c.l
  if(c.done)b.className='yes'+(c.words.includes(freshWord)?' just':'')
  else if(b.textContent)b.className='given'
- else if(aim){b.className='aim';b.onclick=()=>{if(aim)reveal([[c.p,c.q].join()],80)}}
+ else if(aim){b.className='aim';b.onclick=()=>{if(aim)reveal([[c.p,c.q].join()],80,aimStock)}}
  if(targetCell===[c.p,c.q].join()){
   b.classList.add('landing');b.insertAdjacentHTML('beforeend',giftIcon);b.setAttribute('aria-label','Подарок · '+giftSize())
   if(!aim)b.onclick=streakInfo
@@ -1882,9 +2003,14 @@ function popup(title,body,actions){
    b.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 32 26" width="30" height="25"><rect x="1.5" y="2" width="29" height="22" rx="5" stroke="currentColor" fill="#321955" stroke-width="2"/><path fill="#ffdc84" d="M13 7l9 6-9 6z"/><path stroke="currentColor" stroke-width="2.5" stroke-dasharray="2.5 2" d="M6 5v16M26 5v16"/></svg>')
   }
   if(label.startsWith("Словарь"))b.classList.add("dictionaryLink")
-  let pressed=false
+  let pressed=false, consumed=false
   b.onpointerdown=()=>{pressed=true}
-  b.onclick=e=>{if(e.detail&&!pressed)return;$('box').close();fn()}
+  b.addEventListener('touchstart',()=>{pressed=true},{passive:true})
+  b.onclick=e=>{
+   // Block stale/ghost releases, but honour a real click on this live button.
+   if(consumed||!b.isConnected||!$('box').open||(e.detail&&!pressed))return
+   consumed=true;$('box').close();fn()
+  }
   $('actions').append(b)
  })
  decorate($('info'));decorate($('actions'))
@@ -1913,14 +2039,14 @@ function win(){
  '<article class="resultBits"><span>★ Финиш</span><span>'+(clean?'★':'☆')+' Без подсказок</span><span>'+(fast?'★':'☆')+' До '+time(limit(n)*1000)+'</span></article>'+
  '<article class="resultTime">Время <b>'+(legacy?'—':time(elapsed))+'</b> · '+(better&&old.best!=null?'Новый рекорд ':'Рекорд ')+'<b>'+time(best)+'</b></article>'+
  (legacy?'Для замера времени пройдите уровень заново.':'')+
- '<strong class="balanceLine">'+(reward?'+'+reward+' ◉ · ':'')+'Баланс '+money()+' ◉</strong>'+
+ rewardSummary(reward)+'<strong class="balanceLine">Баланс '+money()+' ◉</strong>'+
  (rank()!==previous?'<b class="riseRank">'+art('medal')+' Новое звание «'+rank()+'»</b>':
   records[n].stars>score?'Лучший результат '+marks(records[n].stars):
   !old.stars&&records.length%5?'<span class="nextChest">'+art('box')+' До сундука '+(5-records.length%5)+(records.length%5===4?' уровень':' уровня')+'</span>':'')
  const unlocked=scenes.find(([,goal])=>goal===n+1&&!old.stars)
  const page=Math.floor(n/pageSize),card=(n+1)%pageSize===0
  const rankUp=rank()!==previous
- function recap(){
+ function recap(showChapter=card&&!old.stars){
   const actions=[['Карта уровней',()=>map(n)],['Повторить',()=>enter(n,true)],['В меню',home]]
   if(n<last)actions.unshift([card?'Начать раздел '+(page+2):'Следующий уровень',()=>enter(n+1)])
   const pending=(n+1)%5===0&&!voyage.boxes[n+1]
@@ -1935,7 +2061,11 @@ function win(){
   const extra='<article class="rewardProgress">'+routeName(page)+' · '+(n%pageSize+1)+' из 20'+meter(n%pageSize+1,20)+'</article>'
   const ribbon=unlocked?'<article class="unlock"><span>Новый пейзаж</span><b>'+unlocked[0]+'</b></article>':''
   const view=body.replace(/Баланс [0-9]+/,'Баланс '+money())
-  popup(n===last?'Все '+levels.length+' уровней пройдены!':card?'Раздел '+(page+1)+' пройден!':'Уровень '+(n+1)+' пройден!',view+extra+ribbon+(card?'<small class="postHint">Открытка · '+regionOf(page)[page%5+2][0]+'</small>':''),actions)
+  const firstChapter=card&&!old.stars&&showChapter
+  const visibleActions=firstChapter?actions.filter(([label])=>/^(Начать раздел|Открыть сундук|Открытка|В меню)/.test(label)).concat([['Итоги уровня',()=>recap(false)]]):actions
+  if(!firstChapter&&card&&!old.stars)visibleActions.push(['Награда главы',()=>recap(true)])
+  popup(n===last?'Все '+levels.length+' уровней пройдены!':card?'Глава '+(page+1)+' завершена!':'Уровень '+(n+1)+' пройден!',(firstChapter?chapterHero(page)+chapterCards(page):'')+view+extra+ribbon+(card?'<small class="postHint">Открытка · '+regionOf(page)[page%5+2][0]+'</small>':''),visibleActions)
+  if(firstChapter){ink();bindChapterCards(page,()=>recap(true))}
   if(!unlocked)$('info').querySelector('.rewardProgress').style.backgroundImage='linear-gradient(90deg,#181132ac,#22133656),url('+routePhoto(page)+')'
   if(unlocked)$('info').querySelector('.unlock').style.backgroundImage='url('+photos[scenes.indexOf(unlocked)]+')'
  }
@@ -1944,7 +2074,7 @@ function win(){
  if(reward)coinFlight($('info').querySelector('.stars'),$('info').querySelector('.balanceLine'))
 
 }
-const rules='Если есть подарок, первым соберите отмеченное слово за 2 монеты. Это единственное слово такой длины в сетке. Серия новых верных слов приносит награды за 3, 5 и 10 ответов. Серия переходит на следующий уровень. Каждые 5 уровней открывается сундук, каждые 20 — открытка. Забрать их можно из главного меню.<br><br>Ведите по буквам или нажимайте их по очереди. Повторное нажатие снимает выбор. Если слово можно продолжить, нажмите «Проверить».<br><br>По звезде за прохождение, игру без подсказок и скорость. Время идёт с открытия поля до последнего слова. В меню и на скрытой вкладке таймер стоит.<br><br>Первая победа даёт 3 монеты, каждая новая звезда ещё 1. Сохраняется лучший результат за одну попытку.<br><br>Слова вне сетки попадают в копилку 🎁. За каждые 10 слов вы получаете 15 монет. Уменьшительные слова идут только в бонусы. Некоторые буквы на круге могут пригодиться только для бонусов. Нажмите «Словарь» справа вверху для просмотра находок. В словаре игры используются существительные от трёх букв. Е и Ё различаются. Слово, которого нет в игре, можно добавить в заметки.'
+const rules='Если есть подарок, первым соберите отмеченное слово за 2 монеты. Это единственное слово такой длины в сетке. Серия новых верных слов приносит награды за 3, 5 и 10 ответов. Серия переходит на следующий уровень. Каждые 5 уровней открывается сундук, каждые 20 — открытка и выбор одной награды. Забрать их можно из главного меню.<br><br>Ведите по буквам или нажимайте их по очереди. Повторное нажатие снимает выбор. Если слово можно продолжить, нажмите «Проверить».<br><br>По звезде за прохождение, игру без подсказок и скорость. Время идёт с открытия поля до последнего слова. В меню и на скрытой вкладке таймер стоит.<br><br>Первая победа даёт 3 монеты, каждая новая звезда ещё 1. Сохраняется лучший результат за одну попытку.<br><br>Слова вне сетки попадают в копилку 🎁. За каждые 10 слов вы получаете 15 монет. Уменьшительные слова идут только в бонусы. Некоторые буквы на круге могут пригодиться только для бонусов. Нажмите «Словарь» справа вверху для просмотра находок. В словаре игры используются существительные от трёх букв. Е и Ё различаются. Слово, которого нет в игре, можно добавить в заметки.'
 $('help').onclick=()=>popup('Как играть',rules+'<br><br><span style="font-size:12px">Подбор слов по <a href="https://github.com/rspeer/wordfreq#license-and-redistribution" target="_blank" rel="noopener">wordfreq 3.1.1, Robyn Speer</a> (включая OpenSubtitles) и <a href="https://opencorpora.org/" target="_blank" rel="noopener">OpenCorpora</a>. Адаптированная подборка слов · <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a></span>',[['Понятно',home]])
 $('openMap').onclick=()=>map()
 $('homeBtn').onclick=home
